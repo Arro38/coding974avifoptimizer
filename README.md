@@ -1,83 +1,82 @@
 # Coding974 AVIF & Imagick Optimizer
 
-Module PrestaShop **8.1+ / 9** qui **booste la génération des images produits** en
-remplaçant **GD par Imagick** et en activant la production d'images **AVIF** et **WebP**
-nouvelle génération.
+PrestaShop **8.1+ / 9** module that **speeds up product image generation** by replacing
+**GD with Imagick** and enabling next-generation **AVIF** and **WebP** output.
 
-> Par [Coding974](https://coding974.com).
+> By [Coding974](https://coding974.com).
 
-> ⚠️ **Compatibilité : PrestaShop 8.1.0 minimum.** Le format **AVIF** et la signature de
-> `ImageManager::resize()` utilisée ici n'existent qu'à partir de la 8.1. Sur 1.7 et 8.0,
-> l'override provoquerait une erreur fatale — l'installation est donc volontairement
-> bloquée sous 8.1 (garde-fou dans `install()`).
+> ⚠️ **Compatibility: PrestaShop 8.1.0 minimum.** The **AVIF** format and the
+> `ImageManager::resize()` signature used here only exist from 8.1 onwards. On 1.7 and 8.0
+> the override would cause a fatal error — installation is therefore deliberately blocked
+> below 8.1 (guard in `install()`).
 
-## Pourquoi
+## Why
 
-- **AVIF / WebP** : des images jusqu'à **-50 % de poids** vs JPEG à qualité égale →
-  pages plus rapides, meilleur SEO, moins de bande passante.
-- **Imagick > GD** : meilleure qualité de redimensionnement (filtre Lanczos) et
-  gestion correcte de l'orientation EXIF.
-- **Génération plus rapide** grâce à deux optimisations embarquées :
-  1. **Cache de la source décodée** — à l'upload, PrestaShop redimensionne la même
-     photo ~10 fois (5 formats JPEG + 5 AVIF). On décode l'image **une seule fois**
-     (~20 ms de clone au lieu de ~450 ms de re-décodage par format).
-  2. **Pré-réduction rapide** — sur les grandes photos de shooting (>3× la cible),
-     une réduction par échantillonnage précède le Lanczos → ~10× plus rapide, qualité
-     finale identique.
-- **Repli GD automatique** : si Imagick est absent, le module reste sûr et utilise GD.
+- **AVIF / WebP**: images up to **50% lighter** than JPEG at equal quality → faster pages,
+  better SEO, less bandwidth.
+- **Imagick > GD**: better resizing quality (Lanczos filter) and correct EXIF orientation
+  handling.
+- **Faster generation** thanks to two built-in optimizations:
+  1. **Decoded source caching** — on upload, PrestaShop resizes the same photo ~10 times
+     (5 JPEG formats + 5 AVIF). The image is decoded **only once** (~20 ms per clone
+     instead of ~450 ms of re-decoding per format).
+  2. **Fast pre-scaling** — on large studio photos (>3× the target size), a sampling-based
+     reduction runs before Lanczos → ~10× faster, identical final quality.
+- **Automatic GD fallback**: if Imagick is missing, the module stays safe and uses GD.
 
-## Prérequis
+## Requirements
 
-- **PrestaShop 8.1.0 ou supérieur** (AVIF natif).
-- PHP avec l'**extension Imagick** activée, idéalement compilée avec le **support AVIF**
-  (ImageMagick ≥ 7.0.25 + libheif/libaom). Sans AVIF dans Imagick, les autres formats
-  (JPEG/PNG/WebP) fonctionnent quand même.
-- Les réglages de qualité PrestaShop sont respectés :
+- **PrestaShop 8.1.0 or higher** (native AVIF).
+- PHP with the **Imagick extension** enabled, ideally compiled with **AVIF support**
+  (ImageMagick ≥ 7.0.25 + libheif/libaom). Without AVIF in Imagick, the other formats
+  (JPEG/PNG/WebP) still work.
+- PrestaShop quality settings are respected:
   `PS_JPEG_QUALITY`, `PS_PNG_QUALITY`, `PS_WEBP_QUALITY`, `PS_AVIF_QUALITY`,
   `PS_IMAGE_QUALITY`, `PS_IMAGE_GENERATION_METHOD`.
 
 ## Installation
 
-**Méthode recommandée — depuis la release :**
-téléchargez le ZIP de la [dernière release](../../releases/latest) puis, dans le
-back-office : **Modules → Module Manager → Téléverser un module** → sélectionnez le ZIP.
+**Recommended — from the release:**
+download the ZIP from the [latest release](../../releases/latest), then in the back office:
+**Modules → Module Manager → Upload a module** → select the ZIP.
 
-Ensuite (pour les deux méthodes) :
+Then (for both methods):
 
-1. ⚠️ **Un seul override par méthode.** Si la boutique possède déjà un override manuel
-   `override/classes/ImageManager.php`, **supprimez-le AVANT** d'installer le module
-   (sinon l'installation échoue ou refuse de copier l'override).
-2. Installez **« Coding974 AVIF & Imagick Optimizer »** depuis le Module Manager.
-   PrestaShop copie automatiquement l'override dans `override/classes/` et régénère
-   l'index des classes. (L'installation est refusée si la version < 8.1.0.)
-3. **Régénérez les miniatures** : BO → Préférences → Images → *Régénérer les miniatures*,
-   pour produire les nouveaux formats sur le catalogue existant.
+1. ⚠️ **Only one override per method.** If the shop already has a manual
+   `override/classes/ImageManager.php` override, **delete it BEFORE** installing the module
+   (otherwise installation fails or refuses to copy the override).
+2. Install **"Coding974 AVIF & Imagick Optimizer"** from the Module Manager.
+   PrestaShop automatically copies the override into `override/classes/` and rebuilds the
+   class index. (Installation is refused if the version is < 8.1.0.)
+3. **Regenerate thumbnails**: BO → Preferences → Images → *Regenerate thumbnails*, to
+   produce the new formats for the existing catalogue.
 
-*(Installation manuelle : copiez le dossier `coding974avifoptimizer/` dans `modules/`
-puis installez-le via le BO.)*
+*(Manual installation: copy the `coding974avifoptimizer/` folder into `modules/`, then
+install it from the back office.)*
 
-## Désinstallation
+## Uninstallation
 
-Désinstaller le module via le BO retire l'override et fait revenir PrestaShop à GD.
-Pensez à vider le cache si besoin.
+Uninstalling the module from the back office removes the override and returns PrestaShop
+to GD. Clear the cache if needed.
 
-## Notes techniques
+## Technical notes
 
-- L'override étend `ImageManagerCore` et surcharge `resize()`, `create()`, `thumbnail()`
-  ainsi que les listes `MIME_TYPE_SUPPORTED` / `EXTENSIONS_SUPPORTED` (ajout d'AVIF/WebP/SVG).
-- Le cache de source est **statique** : il ne vit que le temps de la requête PHP, aucune
-  empreinte mémoire persistante.
-- Tout est encapsulé dans des `try/catch` avec repli GD et journalisation via `error_log`.
+- The override extends `ImageManagerCore` and overrides `resize()`, `create()`,
+  `thumbnail()` as well as the `MIME_TYPE_SUPPORTED` / `EXTENSIONS_SUPPORTED` lists
+  (adding AVIF/WebP/SVG).
+- The source cache is **static**: it only lives for the duration of the PHP request, with
+  no persistent memory footprint.
+- Everything is wrapped in `try/catch` blocks with GD fallback and logging via `error_log`.
 
-## Compatibilité
+## Compatibility
 
-PrestaShop **8.1.x, 9.x**. Mono ou multi-boutique. (1.7 / 8.0 non supportés : pas d'AVIF.)
+PrestaShop **8.1.x, 9.x**. Single or multi-shop. (1.7 / 8.0 unsupported: no AVIF.)
 
-## Licence
+## License
 
-Distribué sous licence **MIT** — libre d'utilisation, de modification et de
-redistribution. Voir le fichier [LICENSE](LICENSE).
+Released under the **MIT** license — free to use, modify and redistribute.
+See the [LICENSE](LICENSE) file.
 
-## Auteur
+## Author
 
-Développé et offert à la communauté par **[Coding974](https://coding974.com)**.
+Built and shared with the community by **[Coding974](https://coding974.com)**.
